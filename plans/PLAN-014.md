@@ -72,10 +72,10 @@ Symlink DMS: `~/.config/dms/plugins/dankSubsonic` -> `/data/rust/dankSubsonic/pl
 - [x] Verificar en local: instalar, comprobar, desinstalar.
 
 ### Fase 5 — PKGBUILD + CI + release
-- [ ] `packaging/PKGBUILD` (`dank-subsonic-git`): makedepends cargo/git; depends dux-shell/mpv; instala binario `/usr/bin`, unit de usuario `/usr/lib/systemd/user/`, plugin `/usr/share/dank-subsonic/plugin`; `.install` post_install.
-- [ ] `.github/workflows/ci.yml`: cargo test/clippy + qmllint.
-- [ ] `.github/workflows/release.yml`: tag `v*` -> build x86_64 -> release.
-- [ ] `cliff.toml`, `CHANGELOG.md`, `README.md`, `AGENTS.md`, `GIT_FLOW.md`.
+- [x] `packaging/PKGBUILD` (`dank-subsonic-git`): makedepends cargo/git; depends dux-shell/mpv; instala binario `/usr/bin`, unit de usuario `/usr/lib/systemd/user/`, plugin `/usr/share/dank-subsonic/plugin`; `.install` post_install. Build verificado con `makepkg -f` (necesita `options=('!lto')` por el bug de ring+LTO).
+- [x] `.github/workflows/ci.yml`: cargo fmt/clippy/test + qmllint/qmltestrunner.
+- [x] `.github/workflows/release.yml`: tag `v*` -> build x86_64 -> release (changelog con git-cliff).
+- [x] `cliff.toml`, `CHANGELOG.md`, `README.md`, `AGENTS.md`, `GIT_FLOW.md`, `docs/packaging-and-release.md`.
 
 ### Fase 6 — Publicación
 - [ ] Tag `v0.1.0` -> release con binario.
