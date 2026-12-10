@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main, development]
+  pull_request:
+    branches: [main, development]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust daemon
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: daemon
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: daemon
+
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev pkg-config dbus
+
+      - name: rustfmt
+        run: cargo fmt --all -- --check
+
+      - name: clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: tests
+        run: dbus-run-session -- cargo test --all
+
+  qml:
+    name: QML plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt6
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            qt6-declarative-dev-tools \
+            qt6-declarative-dev \
+            qml6-module-qtquick \
+            qml6-module-qttest
+
+      - name: qmllint (informativo)
+        run: |
+          shopt -s nullglob
+          for f in plugin/*.qml plugin/PlaybackOptimism/*.qml; do
+            echo "::group::qmllint $f"
+            qmllint "$f" || true
+            echo "::endgroup::"
+          done
+
+      - name: QML unit tests (PlaybackOptimism)
+        working-directory: plugin
+        run: QML_IMPORT_PATH=. qmltestrunner -input tests/tst_PlaybackOptimism.qml
