@@ -14,3 +14,9 @@ target/
 # --- Caches ---
 .cache/
 *.qmlc
+
+# --- Empaquetado Arch (solo en packaging/) ---
+/packaging/pkg/
+/packaging/src/
+/packaging/*.pkg.tar.*
+/packaging/*.src.tar.*

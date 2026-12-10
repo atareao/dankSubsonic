@@ -1,0 +1,72 @@
+# Maintainer: Lorenzo Carbonell <lorenzo.carbonell.cerezo@gmail.com>
+#
+# PKGBUILD para dankSubsonic (AUR: dank-subsonic-git).
+# Construye el daemon Rust y empaqueta el plugin QML de DMS.
+#
+pkgname=dank-subsonic-git
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Native Subsonic/Navidrome player for DMS: QML plugin + Rust daemon with MPRIS"
+arch=('x86_64' 'aarch64')
+url="https://github.com/atareao/dankSubsonic"
+license=('MIT' 'Apache')
+depends=('mpv' 'openssl' 'dux-shell')
+makedepends=('cargo' 'git')
+provides=('dank-subsonic')
+conflicts=('dank-subsonic')
+install="$pkgname.install"
+source=("git+https://github.com/atareao/dankSubsonic.git")
+sha256sums=('SKIP')
+options=('!lto')
+# NOTA: se desactiva LTO del sistema. Con '-flto=auto' en CFLAGS, el C de
+# 'ring' 0.17 se compila como bitcode LTO y el enlace con rust-lld elimina
+# los símbolos ring_core_* (--gc-sections), rompiendo el link del daemon.
+
+pkgver() {
+    cd dankSubsonic
+    local base
+    base="$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')"
+    [ -n "$base" ] || base=0.0.0
+    printf '%s.r%s.g%s' "$base" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+prepare() {
+    cd dankSubsonic
+    # El daemon se compila con el Cargo.lock versionado.
+    :
+}
+
+build() {
+    cd dankSubsonic
+    export CARGO_HOME="${CARGO_HOME:-$srcdir/cargo-home}"
+    cargo build --release --locked --manifest-path daemon/Cargo.toml
+}
+
+package() {
+    cd dankSubsonic
+
+    # Binario del daemon.
+    install -Dm755 daemon/target/release/dank-subsonic-daemon \
+        "$pkgdir/usr/bin/dank-subsonic-daemon"
+
+    # Unidad systemd de usuario (binario en /usr/bin, no en $HOME).
+    install -Dm644 packaging/dank-subsonic-daemon.service \
+        "$pkgdir/usr/lib/systemd/user/dank-subsonic-daemon.service"
+    sed -i 's|%h/.local/bin/dank-subsonic-daemon|/usr/bin/dank-subsonic-daemon|' \
+        "$pkgdir/usr/lib/systemd/user/dank-subsonic-daemon.service"
+
+    # Plugin QML (sin configuración local).
+    install -d "$pkgdir/usr/share/dank-subsonic/plugin"
+    cp -r plugin/. "$pkgdir/usr/share/dank-subsonic/plugin/"
+    find "$pkgdir/usr/share/dank-subsonic/plugin" -name 'settings.json' -delete
+    find "$pkgdir/usr/share/dank-subsonic/plugin" -name '*.bak' -delete
+
+    # Config de ejemplo.
+    install -Dm644 daemon/settings.example.json \
+        "$pkgdir/usr/share/dank-subsonic/settings.example.json"
+
+    # Licencias.
+    install -Dm644 LICENSE        "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 LICENSE-MIT    "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
+    install -Dm644 LICENSE-APACHE "$pkgdir/usr/share/licenses/$pkgname/LICENSE-APACHE"
+}
