@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use dirs::config_dir;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Config {
@@ -74,23 +74,97 @@ impl Default for Config {
     }
 }
 
-impl Config {
-    /// Load configuration from settings.json
-    pub fn load() -> Result<Self> {
-        let config_path = Self::config_path()?;
+/// Resuelve la ruta del fichero de configuración del daemon.
+///
+/// Prioridad (de mayor a menor): `explicit` (CLI `--config`), `env_override`
+/// (`DANK_SUBSONIC_CONFIG`) y, por defecto, `<xdg_config_dir>/dank-subsonic/settings.json`.
+pub fn resolve_config_path(
+    explicit: Option<&Path>,
+    env_override: Option<&Path>,
+    xdg_config_dir: &Path,
+) -> PathBuf {
+    if let Some(p) = explicit {
+        return p.to_path_buf();
+    }
+    if let Some(p) = env_override {
+        return p.to_path_buf();
+    }
+    xdg_config_dir.join("dank-subsonic/settings.json")
+}
 
-        if !config_path.exists() {
-            tracing::warn!("Config file not found at {:?}, using defaults", config_path);
-            return Ok(Self::default());
+/// Ruta legacy (dentro del plugin de DMS), solo para migración de lectura.
+pub fn legacy_config_path(xdg_config_dir: &Path) -> PathBuf {
+    xdg_config_dir.join("dms/plugins/dankSubsonic/settings.json")
+}
+
+/// Extrae el valor de `--config <path>` o `--config=<path>` de los argumentos.
+///
+/// No usa dependencias externas (no `clap`). Devuelve el primer valor presente.
+pub fn parse_config_arg<I: IntoIterator<Item = String>>(args: I) -> Option<PathBuf> {
+    let mut iter = args.into_iter();
+    while let Some(arg) = iter.next() {
+        if arg == "--config" {
+            return iter.next().map(PathBuf::from);
         }
+        if let Some(value) = arg.strip_prefix("--config=") {
+            return Some(PathBuf::from(value));
+        }
+    }
+    None
+}
 
-        let content = std::fs::read_to_string(&config_path)
-            .with_context(|| format!("Failed to read config file: {:?}", config_path))?;
+/// Carga la configuración resolviendo la ruta y aplicando la migración legacy.
+///
+/// Si la ruta resuelta existe, se carga. Si no, pero la legacy sí existe, se
+/// carga la legacy (con warning). La ruta legacy NUNCA se escribe.
+pub fn load_from_dirs(
+    explicit: Option<&Path>,
+    env_override: Option<&Path>,
+    xdg_config_dir: &Path,
+) -> Result<Config> {
+    let path = resolve_config_path(explicit, env_override, xdg_config_dir);
+    if path.exists() {
+        return Config::load_from_path(&path);
+    }
+
+    let legacy = legacy_config_path(xdg_config_dir);
+    if legacy.exists() {
+        tracing::warn!(
+            "Using legacy config at {:?}; move it to {:?} to silence this warning",
+            legacy,
+            path
+        );
+        return Config::load_from_path(&legacy);
+    }
+
+    tracing::warn!("Config file not found at {:?}, using defaults", path);
+    Ok(Config::default())
+}
+
+impl Config {
+    /// Carga la configuración desde la ruta resuelta (sin override explícito).
+    // API pública conservada para uso externo; internamente se usa `load_with`.
+    #[allow(dead_code)]
+    pub fn load() -> Result<Self> {
+        Self::load_with(None)
+    }
+
+    /// Carga la configuración admitiendo un `--config <path>` explícito.
+    pub fn load_with(explicit: Option<PathBuf>) -> Result<Self> {
+        let xdg = config_dir().context("Could not determine config directory")?;
+        let env_override = std::env::var_os("DANK_SUBSONIC_CONFIG").map(PathBuf::from);
+        load_from_dirs(explicit.as_deref(), env_override.as_deref(), &xdg)
+    }
+
+    /// Lee y deserializa un fichero de configuración concreto.
+    pub fn load_from_path(path: &Path) -> Result<Self> {
+        let content = std::fs::read_to_string(path)
+            .with_context(|| format!("Failed to read config file: {:?}", path))?;
 
         let config: Config = serde_json::from_str(&content)
-            .with_context(|| format!("Failed to parse config file: {:?}", config_path))?;
+            .with_context(|| format!("Failed to parse config file: {:?}", path))?;
 
-        tracing::info!("Loaded config from {:?}", config_path);
+        tracing::info!("Loaded config from {:?}", path);
         Ok(config)
     }
 
@@ -114,10 +188,11 @@ impl Config {
         Ok(())
     }
 
-    /// Get the path to the settings.json file
+    /// Ruta de escritura por defecto (la NUEVA, nunca la legacy).
     fn config_path() -> Result<PathBuf> {
-        let config_dir = config_dir().context("Could not determine config directory")?;
-        Ok(config_dir.join("dms/plugins/dankSubsonic/settings.json"))
+        let xdg = config_dir().context("Could not determine config directory")?;
+        let env_override = std::env::var_os("DANK_SUBSONIC_CONFIG").map(PathBuf::from);
+        Ok(resolve_config_path(None, env_override.as_deref(), &xdg))
     }
 
     /// Expand tilde in paths
@@ -174,6 +249,7 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     #[test]
     fn test_default_config() {
@@ -220,5 +296,129 @@ mod tests {
 
         config.api_key = "key".to_string();
         assert!(config.validate().is_ok());
+    }
+
+    // ------- decouple-daemon-config (RED) -------
+
+    #[test]
+    fn test_resolve_config_path_default() {
+        let p = resolve_config_path(None, None, Path::new("/home/u/.config"));
+        assert_eq!(p, Path::new("/home/u/.config/dank-subsonic/settings.json"));
+    }
+
+    #[test]
+    fn test_resolve_config_path_env_override() {
+        let p = resolve_config_path(
+            None,
+            Some(Path::new("/tmp/x.json")),
+            Path::new("/home/u/.config"),
+        );
+        assert_eq!(p, Path::new("/tmp/x.json"));
+    }
+
+    #[test]
+    fn test_resolve_config_path_cli_wins_over_env() {
+        let p = resolve_config_path(
+            Some(Path::new("/etc/c.json")),
+            Some(Path::new("/tmp/x.json")),
+            Path::new("/home/u/.config"),
+        );
+        assert_eq!(p, Path::new("/etc/c.json"));
+    }
+
+    #[test]
+    fn test_legacy_config_path() {
+        let p = legacy_config_path(Path::new("/home/u/.config"));
+        assert_eq!(
+            p,
+            Path::new("/home/u/.config/dms/plugins/dankSubsonic/settings.json")
+        );
+    }
+
+    #[test]
+    fn test_load_from_dirs_migrates_from_legacy() {
+        let tmp = tempfile::tempdir().unwrap();
+        let xdg = tmp.path();
+        let legacy = xdg.join("dms/plugins/dankSubsonic/settings.json");
+        std::fs::create_dir_all(legacy.parent().unwrap()).unwrap();
+        std::fs::write(
+            &legacy,
+            r#"{"server_url":"https://legacy.example","username":"u","password":"p"}"#,
+        )
+        .unwrap();
+
+        let cfg = load_from_dirs(None, None, xdg).unwrap();
+        assert_eq!(cfg.server_url, "https://legacy.example");
+
+        // La ruta legacy NUNCA se escribe y no se crea la nueva.
+        let new_path = xdg.join("dank-subsonic/settings.json");
+        assert!(!new_path.exists());
+    }
+
+    #[test]
+    fn test_load_from_dirs_prefers_new_over_legacy() {
+        let tmp = tempfile::tempdir().unwrap();
+        let xdg = tmp.path();
+        let legacy = xdg.join("dms/plugins/dankSubsonic/settings.json");
+        std::fs::create_dir_all(legacy.parent().unwrap()).unwrap();
+        std::fs::write(
+            &legacy,
+            r#"{"server_url":"https://legacy.example","username":"u","password":"p"}"#,
+        )
+        .unwrap();
+        let new = xdg.join("dank-subsonic/settings.json");
+        std::fs::create_dir_all(new.parent().unwrap()).unwrap();
+        std::fs::write(
+            &new,
+            r#"{"server_url":"https://new.example","username":"u","password":"p"}"#,
+        )
+        .unwrap();
+
+        let cfg = load_from_dirs(None, None, xdg).unwrap();
+        assert_eq!(cfg.server_url, "https://new.example");
+    }
+
+    #[test]
+    fn test_load_from_dirs_default_when_none() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cfg = load_from_dirs(None, None, tmp.path()).unwrap();
+        assert_eq!(cfg.port, 47821);
+        assert_eq!(cfg.server_url, "");
+    }
+
+    #[test]
+    fn test_load_from_dirs_explicit_path_used() {
+        let tmp = tempfile::tempdir().unwrap();
+        let xdg = tmp.path();
+        let custom = xdg.join("custom.json");
+        std::fs::write(
+            &custom,
+            r#"{"server_url":"https://custom.example","username":"u","password":"p"}"#,
+        )
+        .unwrap();
+        let cfg = load_from_dirs(Some(custom.as_path()), None, xdg).unwrap();
+        assert_eq!(cfg.server_url, "https://custom.example");
+    }
+
+    #[test]
+    fn test_parse_config_arg_space_form() {
+        let args = vec![
+            "bin".to_string(),
+            "--config".to_string(),
+            "/tmp/c.json".to_string(),
+        ];
+        assert_eq!(parse_config_arg(args), Some(PathBuf::from("/tmp/c.json")));
+    }
+
+    #[test]
+    fn test_parse_config_arg_equals_form() {
+        let args = vec!["bin".to_string(), "--config=/etc/d.json".to_string()];
+        assert_eq!(parse_config_arg(args), Some(PathBuf::from("/etc/d.json")));
+    }
+
+    #[test]
+    fn test_parse_config_arg_absent() {
+        let args = vec!["bin".to_string(), "--verbose".to_string()];
+        assert_eq!(parse_config_arg(args), None);
     }
 }

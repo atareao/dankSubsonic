@@ -25,7 +25,7 @@ cargo build --release
 install -Dm755 target/release/dank-subsonic-daemon ~/.local/bin/dank-subsonic-daemon
 
 # Install systemd service
-install -Dm644 systemd/dank-subsonic-daemon.service ~/.config/systemd/user/dank-subsonic-daemon.service
+install -Dm644 ../packaging/dank-subsonic-daemon.service ~/.config/systemd/user/dank-subsonic-daemon.service
 
 # Enable and start
 systemctl --user daemon-reload
@@ -34,18 +34,37 @@ systemctl --user enable --now dank-subsonic-daemon
 
 ## Configuration
 
-Configuration is read from `~/.config/dms/plugins/dankSubsonic/settings.json` (managed by QML Settings):
+By default the daemon reads its configuration from:
+
+```
+$XDG_CONFIG_HOME/dank-subsonic/settings.json   # usually ~/.config/dank-subsonic/settings.json
+```
+
+The path can be overridden (in this order of precedence):
+
+1. `--config <path>` on the command line.
+2. The `DANK_SUBSONIC_CONFIG` environment variable.
+3. The default path above.
+
+> The daemon only **reads** this file; it never writes it. Keep it out of version control
+> (it contains the Subsonic/Navidrome password in clear text).
+
+For backward compatibility, if the new path does not exist but the legacy
+`~/.config/dms/plugins/dankSubsonic/settings.json` does, the daemon loads the legacy file
+and logs a warning. Move it to the new location to silence the warning.
+
+See `settings.example.json` for the full schema (snake_case keys):
 
 ```json
 {
-  "serverUrl": "https://navidrome.example.com",
+  "server_url": "https://navidrome.example.com",
   "username": "user",
-  "password": "encrypted_or_plain",
-  "useApiKey": false,
-  "apiKey": "",
-  "mpvSocket": "/tmp/mpv-dank-subsonic.sock",
-  "cacheDir": "~/.cache/dms/dank-subsonic/covers",
-  "preferredQuality": "high",
+  "password": "your_password_or_api_key",
+  "use_api_key": false,
+  "api_key": "",
+  "mpv_socket": "/tmp/mpv-dank-subsonic.sock",
+  "cache_dir": "~/.cache/dank-subsonic/covers",
+  "preferred_quality": "high",
   "port": 47821,
   "debug": false
 }

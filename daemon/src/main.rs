@@ -1,5 +1,5 @@
 use crate::cache::CoverCache;
-use crate::config::Config;
+use crate::config::{parse_config_arg, Config};
 use crate::http::router;
 use crate::http::state::{derive_is_playing, AppState, DaemonStatus};
 use crate::mpris::{MediaPlayer2Impl, PlayerImpl, PlaylistsImpl, TrackListImpl};
@@ -32,8 +32,9 @@ async fn main() -> Result<()> {
 
     info!("Starting Dank Subsonic Daemon");
 
-    // Load configuration
-    let config = Config::load().context("Failed to load config")?;
+    // Load configuration (admite --config <path>)
+    let explicit = parse_config_arg(std::env::args());
+    let config = Config::load_with(explicit).context("Failed to load config")?;
     config.validate().context("Invalid configuration")?;
 
     info!(

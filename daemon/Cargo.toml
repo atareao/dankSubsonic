@@ -54,6 +54,7 @@ zbus_xml = "6.0"
 
 [dev-dependencies]
 futures-util = "0.3"
+tempfile = "3"
 
 [features]
 default = []
