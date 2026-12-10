@@ -1,0 +1,64 @@
+[package]
+name = "dank-subsonic-daemon"
+version = "0.1.0"
+edition = "2021"
+description = "Dank Subsonic/Navidrome daemon with MPRIS, mpv, and HTTP API"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/atareao/dankSubsonic"
+
+[dependencies]
+# Async runtime
+tokio = { version = "1.38", features = ["full"] }
+
+# HTTP server
+axum = { version = "0.7", features = ["ws"] }
+tower-http = { version = "0.5", features = ["cors", "trace", "fs"] }
+tower = "0.4"
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serde_with = "3.0"
+
+# HTTP client for Subsonic API
+reqwest = { version = "0.12", features = ["json", "rustls-tls", "cookies", "gzip", "multipart"] }
+
+# MPRIS via D-Bus
+zbus = { version = "6.6", features = ["tokio", "proxy", "service", "default"] }
+zvariant = "5.0"
+
+# MPV IPC - we implement our own in mpv/controller.rs
+# mpvipc = { version = "1.3", features = ["tokio"] }
+
+# Utilities
+anyhow = "1.0"
+thiserror = "1.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+lru = "0.12"
+uuid = { version = "1.8", features = ["v4", "serde"] }
+url = "2.5"
+hex = "0.4"
+md5 = { version = "0.7", features = [] }
+dirs = "5.0"
+notify = "6.1"
+rand = "0.8"
+
+# Config
+config = "0.14"
+toml = "0.8"
+
+[build-dependencies]
+zbus_xmlgen = { version = "6.0", features = [] }
+zbus_xml = "6.0"
+
+[dev-dependencies]
+futures-util = "0.3"
+
+[features]
+default = []
+test-utils = ["tokio/test-util"]
+
+[[bin]]
+name = "dank-subsonic-daemon"
+path = "src/main.rs"

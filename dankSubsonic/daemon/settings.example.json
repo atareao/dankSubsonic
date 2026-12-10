@@ -1,0 +1,12 @@
+{
+  "serverUrl": "https://navidrome.example.com",
+  "username": "your_username",
+  "password": "your_password_or_api_key",
+  "useApiKey": false,
+  "apiKey": "",
+  "mpvSocket": "/tmp/mpv-dank-subsonic.sock",
+  "cacheDir": "~/.cache/dms/dank-subsonic/covers",
+  "preferredQuality": "high",
+  "port": 47821,
+  "debug": false
+}

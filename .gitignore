@@ -1,0 +1,16 @@
+# --- Secretos / configuración local (NUNCA versionar: contiene credenciales) ---
+settings.json
+settings.local.json
+
+# --- Rust ---
+target/
+**/*.rs.bk
+
+# --- Backups / temporales ---
+*.bak
+*.tmp
+*.log
+
+# --- Caches ---
+.cache/
+*.qmlc

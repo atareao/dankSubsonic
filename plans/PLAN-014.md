@@ -1,0 +1,100 @@
+---
+# PLAN-014 — Organizar y distribuir dankSubsonic
+
+## Objetivo
+Convertir el plugin DMS `dankSubsonic` (QML + daemon Rust) en un repositorio git público, con estructura coherente, instalación reproducible (`install.sh`) y empaquetado (PKGBUILD AUR + GitHub Releases), desacoplando la configuración del daemon del directorio del plugin.
+
+## Alcance
+- Mover el proyecto de `/home/lorenzo/sandbox/desk` a `/data/rust/dankSubsonic`.
+- Inicializar git y publicar en GitHub (`atareao/dankSubsonic`).
+- Reestructurar a `plugin/` + `daemon/` + `packaging/` + `docs/` + `plans/` + `openspec/`.
+- Desacoplar la config del daemon a `~/.config/dank-subsonic/settings.json` (con migración).
+- Portabilidad del servicio systemd (sin UID hardcodeado).
+- `install.sh` (build-or-download, instalación por usuario, `--uninstall`).
+- `packaging/PKGBUILD` (`dank-subsonic-git`).
+- CI + release en GitHub Actions.
+- `cliff.toml`, `README.md`, `LICENSE`, `CHANGELOG.md`, `.gitignore`, `AGENTS.md`, `GIT_FLOW.md`.
+
+## No-objetivos
+- No cambiar la lógica de reproducción ni la UI.
+- No publicar en AUR todavía (solo preparar el PKGBUILD).
+- No cifrar el password de la config (se documenta como follow-up).
+
+## Arquitectura objetivo
+```
+/data/rust/dankSubsonic/          (repo git, raíz = proyecto)
+├── plugin/              # QML: widget, popout, settings, PlaybackOptimism/, assets/, tests/
+├── daemon/              # Rust: src/, mpris/, systemd/
+├── packaging/
+│   ├── install.sh
+│   ├── PKGBUILD
+│   └── dank-subsonic-daemon.service
+├── .github/workflows/{ci.yml,release.yml}
+├── docs/  plans/  openspec/
+├── README.md  LICENSE  CHANGELOG.md  .gitignore
+├── AGENTS.md  GIT_FLOW.md  cliff.toml
+```
+Symlink DMS: `~/.config/dms/plugins/dankSubsonic` -> `/data/rust/dankSubsonic/plugin`
+
+## Contexto técnico verificado
+- Paquete que provee `dms`: `dux-shell`. DMS solo descubre plugins en `~/.config/dms/plugins/` (no hay ruta de sistema).
+- La config real del daemon es `~/.config/dms/plugins/dankSubsonic/settings.json` (server_url, username, password EN CLARO, escritos a mano). `~/.config/dms/plugin_settings.json` solo guarda `{"dankSubsonic":{"enabled":true}}`.
+- El daemon solo LEE la config (`Config::save` es dead_code).
+- El servicio systemd hardcodea `DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus` (UID 1000).
+
+## Fases y tareas
+
+### Fase 1 — Reubicación y git
+- [ ] Mover `/home/lorenzo/sandbox/desk` -> `/data/rust/dankSubsonic` (preservando todo).
+- [ ] Actualizar symlink `~/.config/dms/plugins/dankSubsonic` -> nueva ruta.
+- [ ] `.gitignore`: `target/`, `*.bak`, `settings.json`, `*.meta`, `*.log`, caches.
+- [ ] `LICENSE` (MIT OR Apache-2.0).
+- [ ] `git init` + commit inicial + `gh repo create atareao/dankSubsonic --private --source . --push`.
+
+### Fase 2 — Reestructuración
+- [ ] `plugin/`: mover plugin.json, *.qml, qmldir, PlaybackOptimism/, assets/, tests/.
+- [ ] `daemon/`: mover daemon/ (ya existe).
+- [ ] `packaging/`: crear; mover `daemon/systemd/dank-subsonic-daemon.service`.
+- [ ] Eliminar `daemon/build.rs.bak`.
+- [ ] Actualizar referencias (rutas, `QML_IMPORT_PATH=plugin`, tests).
+- [ ] Verificar: qmltestrunner 8/8; cargo test; qmllint.
+
+### Fase 3 — Desacoplar config del daemon
+- [ ] openspec change `decouple-daemon-config`.
+- [ ] RED: test Rust que verifica que la config se resuelve a `$XDG_CONFIG_HOME/dank-subsonic/settings.json` y soporta override `--config`/`DANK_SUBSONIC_CONFIG`.
+- [ ] GREEN: `config.rs` -> nueva ruta + migración desde la ruta vieja + override.
+- [ ] REFACTOR: clippy/fmt.
+- [ ] Verificar: daemon arranca, lee la config nueva, `/api/status` OK.
+
+### Fase 4 — install.sh + unit portable
+- [ ] `packaging/dank-subsonic-daemon.service`: quitar `DBUS_SESSION_BUS_ADDRESS` hardcodeado (UID 1000); verificar MPRIS.
+- [ ] `packaging/install.sh`: build-or-download; instalar binario en `~/.local/bin`; unit de usuario; symlink del plugin; `dms restart`; `--uninstall`.
+- [ ] Verificar en local: instalar, comprobar, desinstalar.
+
+### Fase 5 — PKGBUILD + CI + release
+- [ ] `packaging/PKGBUILD` (`dank-subsonic-git`): makedepends cargo/git; depends dux-shell/mpv; instala binario `/usr/bin`, unit de usuario `/usr/lib/systemd/user/`, plugin `/usr/share/dank-subsonic/plugin`; `.install` post_install.
+- [ ] `.github/workflows/ci.yml`: cargo test/clippy + qmllint.
+- [ ] `.github/workflows/release.yml`: tag `v*` -> build x86_64 -> release.
+- [ ] `cliff.toml`, `CHANGELOG.md`, `README.md`, `AGENTS.md`, `GIT_FLOW.md`.
+
+### Fase 6 — Publicación
+- [ ] Tag `v0.1.0` -> release con binario.
+- [ ] Verificar descarga del binario vía install.sh.
+- [ ] (Opcional) AUR.
+
+## Verificación
+- qmltestrunner 8/8; cargo test verde; clippy sin warnings; qmllint limpio.
+- DMS carga el plugin desde la nueva ruta sin errores.
+- Daemon arranca con la config nueva; MPRIS registrado (playerctl).
+- `install.sh` instala/desinstala limpiamente.
+- `makepkg -si` construye el paquete.
+- `gh release view` muestra el binario.
+
+## Riesgos
+- Mover rompe symlink y servicio: se rehace en Fase 1.
+- `settings.json` con password en claro: NO versionar (gitignore) + documentar.
+- `DBUS_SESSION_BUS_ADDRESS`: verificar MPRIS tras quitar el hardcode.
+
+## Referencias
+- HANDOFF.md.
+- DMS: paquete `dux-shell`; plugins en `~/.config/dms/plugins/`; ajustes en `~/.config/dms/plugin_settings.json`.

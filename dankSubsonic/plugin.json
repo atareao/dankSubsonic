@@ -1,0 +1,14 @@
+{
+    "id": "dankSubsonic",
+    "name": "Dank Subsonic",
+    "description": "Native Subsonic/Navidrome player with MPRIS support",
+    "version": "0.1.0",
+    "author": "Lorenzo",
+    "type": "widget",
+    "capabilities": ["dankbar-widget"],
+    "component": "./DankSubsonicWidget.qml",
+    "icon": "music_note",
+    "settings": "./DankSubsonicSettings.qml",
+    "permissions": ["settings_read", "settings_write", "process"],
+    "requires_dms": ">=2.1.0"
+}

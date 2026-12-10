@@ -1,0 +1,5 @@
+module dankSubsonic
+singleton SubsonicService 1.0 SubsonicService.qml
+singleton QueueModel 1.0 QueueModel.qml
+singleton LibraryModel 1.0 LibraryModel.qml
+PlaybackOptimism 1.0 PlaybackOptimism/PlaybackOptimism.qml
