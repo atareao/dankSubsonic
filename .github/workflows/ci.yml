@@ -45,6 +45,9 @@ jobs:
   qml:
     name: QML plugin
     runs-on: ubuntu-latest
+    env:
+      # Los binarios Qt6 viven en /usr/lib/qt6/bin y no están en el PATH del runner.
+      QT_BIN: /usr/lib/qt6/bin
     steps:
       - uses: actions/checkout@v4
 
@@ -55,17 +58,23 @@ jobs:
             qt6-declarative-dev-tools \
             qt6-declarative-dev \
             qml6-module-qtquick \
+            qml6-module-qtqml \
             qml6-module-qttest
 
       - name: qmllint (informativo)
         run: |
+          QMLLINT="$QT_BIN/qmllint"; [ -x "$QMLLINT" ] || QMLLINT=$(command -v qmllint)
           shopt -s nullglob
           for f in plugin/*.qml plugin/PlaybackOptimism/*.qml; do
             echo "::group::qmllint $f"
-            qmllint "$f" || true
+            "$QMLLINT" "$f" || true
             echo "::endgroup::"
           done
 
       - name: QML unit tests (PlaybackOptimism)
         working-directory: plugin
-        run: QML_IMPORT_PATH=. qmltestrunner -input tests/tst_PlaybackOptimism.qml
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          QMLTEST="$QT_BIN/qmltestrunner"; [ -x "$QMLTEST" ] || QMLTEST=$(command -v qmltestrunner)
+          QML_IMPORT_PATH=. "$QMLTEST" -input tests/tst_PlaybackOptimism.qml
