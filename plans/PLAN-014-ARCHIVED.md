@@ -78,17 +78,18 @@ Symlink DMS: `~/.config/dms/plugins/dankSubsonic` -> `/data/rust/dankSubsonic/pl
 - [x] `cliff.toml`, `CHANGELOG.md`, `README.md`, `AGENTS.md`, `GIT_FLOW.md`, `docs/packaging-and-release.md`.
 
 ### Fase 6 — Publicación
-- [ ] Tag `v0.1.0` -> release con binario.
-- [ ] Verificar descarga del binario vía install.sh.
-- [ ] (Opcional) AUR.
+- [x] Tag `v0.1.0` -> release con binario (`gh release view v0.1.0` OK).
+- [x] Verificar descarga del binario vía install.sh (HTTP 200, ELF válido, arranca).
+- [ ] (Opcional, follow-up) Publicar en AUR.
 
 ## Verificación
 - qmltestrunner 8/8; cargo test verde; clippy sin warnings; qmllint limpio.
 - DMS carga el plugin desde la nueva ruta sin errores.
 - Daemon arranca con la config nueva; MPRIS registrado (playerctl).
 - `install.sh` instala/desinstala limpiamente.
-- `makepkg -si` construye el paquete.
-- `gh release view` muestra el binario.
+- `makepkg -si` construye el paquete. ✔ (`makepkg -f` OK con `options=('!lto')`)
+- `gh release view` muestra el binario. ✔ (asset x86_64, 15.8 MB)
+- CI en verde en GitHub Actions (Rust + QML). ✔
 
 ## Riesgos
 - Mover rompe symlink y servicio: se rehace en Fase 1.
