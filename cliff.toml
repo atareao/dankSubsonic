@@ -19,7 +19,7 @@ body = """
     ### {{ group | striptags | trim | upper_first }}
     {% for commit in commits %}
         - {% if commit.scope %}**{{ commit.scope }}**: {% endif %}\
-            {{ commit.message | upper_first }} ([{{ commit.id | truncate(length=7, end="") }}]({{ remote_url }}/commit/{{ commit.id }}))\
+            {{ commit.message | upper_first }}{% if remote_url %} ([{{ commit.id | truncate(length=7, end="") }}]({{ remote_url }}/commit/{{ commit.id }})){% endif %}\
     {% endfor %}
 {% endfor %}\n
 """
@@ -30,6 +30,12 @@ trim = true
 
 [git]
 conventional_commits = true
+# Nuestros commits usan gitmoji: "<emoji> <tipo>(<scope>): <msg>".
+# git-cliff no reconoce el prefijo emoji como Conventional Commit, asi que
+# lo eliminamos antes de parsear (todo lo que no sea letra/numero al inicio).
+commit_preprocessors = [
+    { pattern = "^[^\\p{L}\\p{N}]+\\s*", replace = "" },
+]
 filter_unconventional = true
 split_commits = false
 protect_breaking_commits = false
