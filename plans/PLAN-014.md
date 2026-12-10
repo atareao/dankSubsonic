@@ -45,19 +45,19 @@ Symlink DMS: `~/.config/dms/plugins/dankSubsonic` -> `/data/rust/dankSubsonic/pl
 ## Fases y tareas
 
 ### Fase 1 — Reubicación y git
-- [ ] Mover `/home/lorenzo/sandbox/desk` -> `/data/rust/dankSubsonic` (preservando todo).
-- [ ] Actualizar symlink `~/.config/dms/plugins/dankSubsonic` -> nueva ruta.
-- [ ] `.gitignore`: `target/`, `*.bak`, `settings.json`, `*.meta`, `*.log`, caches.
-- [ ] `LICENSE` (MIT OR Apache-2.0).
-- [ ] `git init` + commit inicial + `gh repo create atareao/dankSubsonic --private --source . --push`.
+- [x] Mover `/home/lorenzo/sandbox/desk` -> `/data/rust/dankSubsonic` (preservando todo).
+- [x] Actualizar symlink `~/.config/dms/plugins/dankSubsonic` -> nueva ruta.
+- [x] `.gitignore`: `target/`, `*.bak`, `settings.json`, `*.meta`, `*.log`, caches.
+- [x] `LICENSE` (MIT OR Apache-2.0).
+- [x] `git init` + commit inicial + `gh repo create atareao/dankSubsonic --public --source . --push`.
 
 ### Fase 2 — Reestructuración
-- [ ] `plugin/`: mover plugin.json, *.qml, qmldir, PlaybackOptimism/, assets/, tests/.
-- [ ] `daemon/`: mover daemon/ (ya existe).
-- [ ] `packaging/`: crear; mover `daemon/systemd/dank-subsonic-daemon.service`.
-- [ ] Eliminar `daemon/build.rs.bak`.
-- [ ] Actualizar referencias (rutas, `QML_IMPORT_PATH=plugin`, tests).
-- [ ] Verificar: qmltestrunner 8/8; cargo test; qmllint.
+- [x] `plugin/`: mover plugin.json, *.qml, qmldir, PlaybackOptimism/, assets/, tests/.
+- [x] `daemon/`: mover daemon/ (ya existe).
+- [x] `packaging/`: crear; mover `daemon/systemd/dank-subsonic-daemon.service`.
+- [x] Eliminar `daemon/build.rs.bak`.
+- [x] Actualizar referencias (rutas, `QML_IMPORT_PATH=plugin`, tests).
+- [x] Verificar: qmltestrunner 8/8; cargo test (160); qmllint.
 
 ### Fase 3 — Desacoplar config del daemon
 - [ ] openspec change `decouple-daemon-config`.
