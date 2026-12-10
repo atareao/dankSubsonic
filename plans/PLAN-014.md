@@ -60,16 +60,16 @@ Symlink DMS: `~/.config/dms/plugins/dankSubsonic` -> `/data/rust/dankSubsonic/pl
 - [x] Verificar: qmltestrunner 8/8; cargo test (160); qmllint.
 
 ### Fase 3 — Desacoplar config del daemon
-- [ ] openspec change `decouple-daemon-config`.
-- [ ] RED: test Rust que verifica que la config se resuelve a `$XDG_CONFIG_HOME/dank-subsonic/settings.json` y soporta override `--config`/`DANK_SUBSONIC_CONFIG`.
-- [ ] GREEN: `config.rs` -> nueva ruta + migración desde la ruta vieja + override.
-- [ ] REFACTOR: clippy/fmt.
-- [ ] Verificar: daemon arranca, lee la config nueva, `/api/status` OK.
+- [x] openspec change `decouple-daemon-config`.
+- [x] RED: test Rust que verifica que la config se resuelve a `$XDG_CONFIG_HOME/dank-subsonic/settings.json` y soporta override `--config`/`DANK_SUBSONIC_CONFIG`.
+- [x] GREEN: `config.rs` -> nueva ruta + migración desde la ruta vieja + override.
+- [x] REFACTOR: clippy/fmt.
+- [x] Verificar: daemon arranca, lee la config nueva, `/api/status` OK.
 
 ### Fase 4 — install.sh + unit portable
-- [ ] `packaging/dank-subsonic-daemon.service`: quitar `DBUS_SESSION_BUS_ADDRESS` hardcodeado (UID 1000); verificar MPRIS.
-- [ ] `packaging/install.sh`: build-or-download; instalar binario en `~/.local/bin`; unit de usuario; symlink del plugin; `dms restart`; `--uninstall`.
-- [ ] Verificar en local: instalar, comprobar, desinstalar.
+- [x] `packaging/dank-subsonic-daemon.service`: quitar `DBUS_SESSION_BUS_ADDRESS` hardcodeado (UID 1000); verificar MPRIS.
+- [x] `packaging/install.sh`: build-or-download; instalar binario en `~/.local/bin`; unit de usuario; symlink del plugin; `dms restart`; `--uninstall`.
+- [x] Verificar en local: instalar, comprobar, desinstalar.
 
 ### Fase 5 — PKGBUILD + CI + release
 - [ ] `packaging/PKGBUILD` (`dank-subsonic-git`): makedepends cargo/git; depends dux-shell/mpv; instala binario `/usr/bin`, unit de usuario `/usr/lib/systemd/user/`, plugin `/usr/share/dank-subsonic/plugin`; `.install` post_install.

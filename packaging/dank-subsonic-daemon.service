@@ -1,18 +1,19 @@
 [Unit]
 Description=Dank Subsonic Daemon (MPRIS + mpv controller)
+Documentation=https://github.com/atareao/dankSubsonic
 After=network.target sound.target
 Wants=network.target
 
 [Service]
 Type=simple
+# Systemd user services inherit the session bus address from the systemd user
+# manager (set at login via pam_systemd / dbus-update-activation-environment),
+# so the UID is NOT hardcoded here. Note: `%U` is not expanded inside
+# Environment=, which is why we rely on inheritance instead.
 ExecStart=%h/.local/bin/dank-subsonic-daemon
 Restart=on-failure
 RestartSec=5
 Environment=RUST_LOG=info
-# Required for MPRIS registration on the user session bus when running as a systemd user service.
-# %U is NOT expanded in Environment= (verified with systemd 262), so use the concrete UID.
-# Change 1000 if the service runs under a different user.
-Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
 StandardOutput=journal
 StandardError=journal
 
